@@ -86,6 +86,14 @@ its events over `sendBeacon`. A failing tester looked like this (seconds since s
 The reconnect worked, but the tester still failed after 60 s. That is the stale promise described
 above. Three other testers opened their sockets within the same 200 ms and connected normally.
 
+In a second failure we also recorded Chromium's NetLog (`--log-net-log`; `netlog-ws.mjs` prints the
+entries for one tester). The NetLog has the reconnect: TCP connect, upgrade request, `101`, pings
+until teardown. It has nothing for the first attempt. The network service never created a
+WebSocket for it, while it created 180 others in that run, at most 48 open at once. So Chromium
+rejected the first attempt between the page and the network service, 111 ms after
+`new WebSocket`. Why it did is a separate question. Either way, a page's first WebSocket can fail
+like this, and the tester must survive it once its reconnect succeeds.
+
 ## Fix check
 
 Patching `waitForConnection()` in `node_modules` to wait for whichever attempt opens (the approach
