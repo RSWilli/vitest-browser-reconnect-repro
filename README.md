@@ -62,6 +62,30 @@ replaces `openPromise` and resolves only the new one. The first promise never re
 60 s timer rejects it. The tester posts that error back, and the orchestrator reports it as
 `Failed to run the test`.
 
+## Seen in CI without any fault injection
+
+In our CI (GitLab Docker runner, 16 cores shared by several concurrent jobs, Chromium from
+`mcr.microsoft.com/playwright:v1.65.2-noble`) about 1 in 100 full runs of a 79-file Storybook
+suite fails this way. We added logging that changes no behaviour. A plugin logs every upgrade
+on the Vite HTTP server, and an inline script in each tester page wraps `WebSocket` and reports
+its events over `sendBeacon`. A failing tester looked like this (seconds since start):
+
+```
+32.684  tester page requested
+32.899  browser: ws#1 new
+33.003  browser: ws#1 error +91ms readyState=3
+33.111  browser: ws#1 close +91ms code=1006 clean=false
+          (the server saw no upgrade and no clientError for ws#1)
+35.277  browser: ws#2 new                       <- reconnect after 2 s
+35.530  server:  upgrade + 101 for the same rpcId
+36.844  browser: ws#2 open +617ms
+~92.9   Failed to run the test …/Checkbox.stories.svelte
+        Caused by: Error: Cannot connect to the server in 60 seconds
+```
+
+The reconnect worked, but the tester still failed after 60 s. That is the stale promise described
+above. Three other testers opened their sockets within the same 200 ms and connected normally.
+
 ## Fix check
 
 Patching `waitForConnection()` in `node_modules` to wait for whichever attempt opens (the approach
