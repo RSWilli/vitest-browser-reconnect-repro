@@ -1,0 +1,14 @@
+{
+  "name": "vitest-browser-reconnect-repro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "repro": "vitest run",
+    "control": "DROP_FIRST_TESTER_SOCKET=0 vitest run"
+  },
+  "devDependencies": {
+    "@vitest/browser-playwright": "5.1.2",
+    "playwright": "1.65.2",
+    "vitest": "5.1.2"
+  }
+}
